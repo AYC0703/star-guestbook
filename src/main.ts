@@ -12,6 +12,7 @@ import { Onboarding } from './ui/Onboarding';
 import { AmbientAudio } from './utils/audio';
 import { exportMessages, parseImport } from './data/exportImport';
 import { exportMessageCard } from './ui/exportCard';
+import { ExportDialog } from './ui/ExportDialog';
 import { loadCatalog } from './data/catalog';
 import type { CatalogData } from './data/catalog';
 import type { Settings } from './types';
@@ -50,6 +51,7 @@ async function bootstrap(): Promise<void> {
   const toast = new Toast();
   const confirm = new ConfirmDialog();
   const card = new MessageCard();
+  const exportDialog = new ExportDialog();
   const form = new MessageForm();
   const list = new MessageList();
   const settingsPanel = new SettingsPanel();
@@ -118,12 +120,14 @@ async function bootstrap(): Promise<void> {
   // 卡片
   card.onWrite = () => openFormForCreate();
   card.onEdit = () => openFormForEdit();
-  card.onExport = () => {
+  card.onExport = async () => {
     if (!session || !session.messageId) return;
     const m = store.getById(session.messageId);
     if (!m) return;
+    const choice = await exportDialog.open();
+    if (!choice) return;
     const star = scene.starField.getStar(session.index);
-    exportMessageCard(m, star.color);
+    exportMessageCard(m, star.color, choice);
     toast.show('留言图片已导出', 'success');
   };
   card.onDelete = async () => {
@@ -246,6 +250,7 @@ async function bootstrap(): Promise<void> {
   window.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     if (form.isOpen) { form.hide(); closeStar(); }
+    else if (exportDialog.isOpen) exportDialog.close();
     else if (card.isOpen) closeStar();
     else if (confirm.isOpen) confirm.close();
     else if (list.isOpen) list.close();

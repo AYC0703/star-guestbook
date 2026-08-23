@@ -187,6 +187,13 @@ body {
 .dialog-message { color: var(--muted); font-size: 14px; line-height: 1.6; margin: 0 0 20px; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px; }
 
+/* 导出比例选择 */
+.ratio-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
+.ratio-btn { padding: 10px 0; border-radius: 8px; border: 1px solid var(--border); background: rgba(4, 6, 14, 0.6); color: var(--text); cursor: pointer; font-size: 14px; font-family: inherit; transition: all 0.15s ease; }
+.ratio-btn:hover { background: rgba(255, 255, 255, 0.05); }
+.ratio-btn-active { border-color: rgba(232, 180, 90, 0.6); color: var(--accent); background: rgba(232, 180, 90, 0.08); }
+.export-overlay { z-index: 60; }
+
 /* 留言卡片 */
 .message-card {
   position: relative;

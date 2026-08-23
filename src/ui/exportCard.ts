@@ -1,23 +1,36 @@
 import type { Message } from '../types';
 import { formatAbsolute } from '../utils/time';
 
-const WIDTH = 1080;
-const CONTENT_TOP = 660;
-const LINE_H = 54;
-const CONTENT_FONT = '400 36px "PingFang SC", "Microsoft YaHei", sans-serif';
+export type AspectRatio = '1:1' | '4:3' | '2:3' | '9:16' | '3:4' | '3:2' | '16:9';
 
-export function exportMessageCard(message: Message, starColor: [number, number, number]): void {
+export const ASPECT_RATIOS: AspectRatio[] = ['1:1', '4:3', '2:3', '9:16', '3:4', '3:2', '16:9'];
+
+export interface ExportOptions {
+  ratio: AspectRatio;
+  truncate: boolean;
+}
+
+const FONT_FAMILY = '"PingFang SC", "Microsoft YaHei", sans-serif';
+
+function ratioToDimensions(ratio: AspectRatio): [number, number] {
+  const parts = ratio.split(':').map(Number);
+  const w = parts[0];
+  const h = parts[1];
+  const LONG = 1600;
+  if (w >= h) return [LONG, Math.round((LONG * h) / w)];
+  return [Math.round((LONG * w) / h), LONG];
+}
+
+export function exportMessageCard(message: Message, starColor: [number, number, number], options: ExportOptions): void {
+  const dims = ratioToDimensions(options.ratio);
+  const width = dims[0];
+  const height = dims[1];
   const canvas = document.createElement('canvas');
-  canvas.width = WIDTH;
+  canvas.width = width;
+  canvas.height = height;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
-
-  ctx.font = CONTENT_FONT;
-  const lines = wrapText(ctx, message.content, 820);
-  const height = Math.max(900, Math.min(3200, CONTENT_TOP + lines.length * LINE_H + 160));
-  canvas.height = height;
-
-  draw(canvas, ctx, message, starColor, lines, height);
+  draw(canvas, ctx, message, starColor, width, height, options.truncate);
 }
 
 function draw(
@@ -25,58 +38,69 @@ function draw(
   ctx: CanvasRenderingContext2D,
   message: Message,
   starColor: [number, number, number],
-  lines: string[],
+  width: number,
   height: number,
+  truncate: boolean,
 ): void {
+  const u = width / 1080;
+  const cx = width / 2;
+
   const bg = ctx.createLinearGradient(0, 0, 0, height);
   bg.addColorStop(0, '#060913');
   bg.addColorStop(0.5, '#0a0f22');
   bg.addColorStop(1, '#070a15');
   ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, WIDTH, height);
+  ctx.fillRect(0, 0, width, height);
 
-  drawBackgroundStars(ctx, height);
+  drawBackgroundStars(ctx, width, height);
 
-  const cx = WIDTH / 2;
-  const cy = 300;
+  const cy = height * 0.2;
 
-  const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, 280);
+  const glowR = 280 * u;
+  const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, glowR);
   glow.addColorStop(0, rgba(starColor, 0.5));
   glow.addColorStop(0.4, rgba(starColor, 0.16));
   glow.addColorStop(1, rgba(starColor, 0));
   ctx.fillStyle = glow;
-  ctx.fillRect(cx - 280, cy - 280, 560, 560);
+  ctx.fillRect(cx - glowR, cy - glowR, glowR * 2, glowR * 2);
 
-  drawStar(ctx, cx, cy, starColor);
+  drawStar(ctx, cx, cy, starColor, u);
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#f0c878';
-  ctx.font = '600 46px "PingFang SC", "Microsoft YaHei", sans-serif';
-  ctx.fillText(message.author || '匿名', cx, cy + 160);
+  ctx.font = '600 ' + Math.round(46 * u) + 'px ' + FONT_FAMILY;
+  ctx.fillText(message.author || '匿名', cx, height * 0.32);
 
   ctx.fillStyle = '#8a97ab';
-  ctx.font = '400 27px "PingFang SC", "Microsoft YaHei", sans-serif';
-  ctx.fillText(formatAbsolute(message.createdAt), cx, cy + 210);
+  ctx.font = '400 ' + Math.round(27 * u) + 'px ' + FONT_FAMILY;
+  ctx.fillText(formatAbsolute(message.createdAt), cx, height * 0.37);
 
   ctx.strokeStyle = 'rgba(240, 200, 120, 0.25)';
-  ctx.lineWidth = 2;
+  ctx.lineWidth = Math.max(1, 2 * u);
   ctx.beginPath();
-  ctx.moveTo(cx - 70, cy + 250);
-  ctx.lineTo(cx + 70, cy + 250);
+  ctx.moveTo(cx - 70 * u, height * 0.41);
+  ctx.lineTo(cx + 70 * u, height * 0.41);
   ctx.stroke();
 
+  const contentTop = height * 0.46;
+  const contentBottom = height - 80 * u;
+  const availableH = contentBottom - contentTop;
+  const maxWidth = width * 0.78;
+  const baseFont = 36 * u;
+  const layout = layoutContent(ctx, message.content, maxWidth, baseFont, availableH, truncate);
+
   ctx.fillStyle = '#e6ecf5';
-  ctx.font = CONTENT_FONT;
-  let y = CONTENT_TOP;
-  for (const line of lines) {
+  ctx.font = '400 ' + Math.round(layout.fontPx) + 'px ' + FONT_FAMILY;
+  let y = contentTop;
+  for (const line of layout.lines) {
     ctx.fillText(line, cx, y);
-    y += LINE_H;
+    y += layout.fontPx * 1.5;
   }
 
   ctx.fillStyle = '#4a5870';
-  ctx.font = '400 24px "PingFang SC", "Microsoft YaHei", sans-serif';
-  ctx.fillText('星语留言 · STAR GUESTBOOK', cx, height - 70);
+  ctx.font = '400 ' + Math.round(24 * u) + 'px ' + FONT_FAMILY;
+  ctx.fillText('星语留言 · STAR GUESTBOOK', cx, height - 55 * u);
 
   canvas.toBlob((blob) => {
     if (!blob) return;
@@ -91,32 +115,61 @@ function draw(
   }, 'image/png');
 }
 
-function drawStar(ctx: CanvasRenderingContext2D, cx: number, cy: number, color: [number, number, number]): void {
-  const halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, 90);
+function layoutContent(
+  ctx: CanvasRenderingContext2D,
+  content: string,
+  maxWidth: number,
+  baseFont: number,
+  availableH: number,
+  truncate: boolean,
+): { lines: string[]; fontPx: number } {
+  if (truncate) {
+    const lineH = baseFont * 1.5;
+    const maxLines = Math.max(1, Math.floor(availableH / lineH));
+    let lines = wrapText(ctx, content, maxWidth, baseFont);
+    if (lines.length > maxLines) {
+      lines = lines.slice(0, maxLines);
+      lines[maxLines - 1] = truncateWithEllipsis(ctx, lines[maxLines - 1], maxWidth, baseFont);
+    }
+    return { lines, fontPx: baseFont };
+  }
+
+  let fontPx = baseFont;
+  let lines = wrapText(ctx, content, maxWidth, fontPx);
+  const minFont = baseFont * 0.5;
+  while (fontPx > minFont && lines.length * fontPx * 1.5 > availableH) {
+    fontPx -= 2;
+    lines = wrapText(ctx, content, maxWidth, fontPx);
+  }
+  return { lines, fontPx };
+}
+
+function drawStar(ctx: CanvasRenderingContext2D, cx: number, cy: number, color: [number, number, number], u: number): void {
+  const halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, 90 * u);
   halo.addColorStop(0, 'rgba(255,255,255,1)');
   halo.addColorStop(0.25, rgba(color, 0.9));
   halo.addColorStop(1, rgba(color, 0));
   ctx.fillStyle = halo;
-  ctx.fillRect(cx - 90, cy - 90, 180, 180);
+  ctx.fillRect(cx - 90 * u, cy - 90 * u, 180 * u, 180 * u);
 
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
-  ctx.arc(cx, cy, 13, 0, Math.PI * 2);
+  ctx.arc(cx, cy, 13 * u, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.strokeStyle = rgba(color, 0.5);
-  ctx.lineWidth = 3;
+  ctx.lineWidth = Math.max(1, 3 * u);
   ctx.beginPath();
-  ctx.moveTo(cx - 130, cy);
-  ctx.lineTo(cx + 130, cy);
-  ctx.moveTo(cx, cy - 130);
-  ctx.lineTo(cx, cy + 130);
+  ctx.moveTo(cx - 130 * u, cy);
+  ctx.lineTo(cx + 130 * u, cy);
+  ctx.moveTo(cx, cy - 130 * u);
+  ctx.lineTo(cx, cy + 130 * u);
   ctx.stroke();
 }
 
-function drawBackgroundStars(ctx: CanvasRenderingContext2D, height: number): void {
+function drawBackgroundStars(ctx: CanvasRenderingContext2D, width: number, height: number): void {
   for (let i = 0; i < 150; i++) {
-    const x = Math.random() * WIDTH;
+    const x = Math.random() * width;
     const y = Math.random() * height;
     const r = Math.random() * 1.6 + 0.3;
     const a = Math.random() * 0.55 + 0.08;
@@ -127,7 +180,8 @@ function drawBackgroundStars(ctx: CanvasRenderingContext2D, height: number): voi
   }
 }
 
-function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
+function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, fontPx: number): string[] {
+  ctx.font = '400 ' + Math.round(fontPx) + 'px ' + FONT_FAMILY;
   const lines: string[] = [];
   for (const para of text.split('\n')) {
     if (para === '') { lines.push(''); continue; }
@@ -144,6 +198,17 @@ function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number)
     if (line !== '') lines.push(line);
   }
   return lines;
+}
+
+function truncateWithEllipsis(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, fontPx: number): string {
+  ctx.font = '400 ' + Math.round(fontPx) + 'px ' + FONT_FAMILY;
+  if (ctx.measureText(text).width <= maxWidth) return text;
+  const chars = Array.from(text);
+  for (let i = chars.length - 1; i >= 0; i--) {
+    const s = chars.slice(0, i).join('');
+    if (ctx.measureText(s + '…').width <= maxWidth) return s + '…';
+  }
+  return '…';
 }
 
 function rgba(c: [number, number, number], a: number): string {

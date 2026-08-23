@@ -38,7 +38,7 @@ void main() {
 
   float size = aSize * uPixelRatio * uSizeScale;
   float atten = uSizeAttenuation / vDist;
-  gl_PointSize = clamp(size * atten, 1.0, 80.0);
+  gl_PointSize = clamp(size * atten * twinkle, 1.0, 80.0);
 
   gl_Position = projectionMatrix * mv;
 }

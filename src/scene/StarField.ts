@@ -23,6 +23,7 @@ export class StarField {
     const phases = new Float32Array(n);
     const speeds = new Float32Array(n);
     const amps = new Float32Array(n);
+    const brightness = new Float32Array(n);
     this.state = new Float32Array(n);
 
     this.stars.forEach((s, i) => {
@@ -36,6 +37,7 @@ export class StarField {
       phases[i] = s.twinklePhase;
       speeds[i] = s.twinkleSpeed;
       amps[i] = s.twinkleAmp;
+      brightness[i] = s.brightness;
       this.state[i] = STAR_STATE.EMPTY;
     });
 
@@ -46,6 +48,7 @@ export class StarField {
     this.geometry.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
     this.geometry.setAttribute('aSpeed', new THREE.BufferAttribute(speeds, 1));
     this.geometry.setAttribute('aAmp', new THREE.BufferAttribute(amps, 1));
+    this.geometry.setAttribute('aBrightness', new THREE.BufferAttribute(brightness, 1));
     this.geometry.setAttribute('aState', new THREE.BufferAttribute(this.state, 1));
 
     this.material = new THREE.ShaderMaterial({

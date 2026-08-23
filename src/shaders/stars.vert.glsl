@@ -3,6 +3,7 @@ attribute vec3 aColor;
 attribute float aPhase;
 attribute float aSpeed;
 attribute float aAmp;
+attribute float aBrightness;
 attribute float aState;
 
 uniform float uTime;
@@ -15,6 +16,7 @@ uniform float uSizeAttenuation;
 varying vec3 vColor;
 varying float vState;
 varying float vTwinkle;
+varying float vBrightness;
 varying float vDist;
 
 void main() {
@@ -32,6 +34,7 @@ void main() {
   vTwinkle = twinkle;
   vColor = aColor;
   vState = aState;
+  vBrightness = aBrightness;
 
   float size = aSize * uPixelRatio * uSizeScale;
   float atten = uSizeAttenuation / vDist;

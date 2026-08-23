@@ -54,7 +54,7 @@
 - lines.json：星座连线折线数组（[ra, dec] 点序列）
 - bounds.json：星座边界环数组
 
-恒星坐标经 raDecToDir 换算到半径 5000 的天球；B-V 色指数经 bvToRGB 映射为 RGB，星等经 magToSize 映射为点大小。
+恒星坐标经 raDecToDir 换算到半径 5000 的天球；B-V 色指数经 bvToRGB 映射为 RGB，星等经 magToSize 映射为点大小、经 magToBrightness 映射为发光强度系数。
 
 ## 种子星表生成（程序化回退）
 

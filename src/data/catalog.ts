@@ -74,6 +74,11 @@ export function magToSize(mag: number): number {
   return Math.min(9, Math.max(0.9, 2.6 * Math.pow(10, -0.13 * mag)));
 }
 
+// 星等 -> 发光强度系数（压缩动态范围，约 [0.3, 1]，星等越小越亮）
+export function magToBrightness(mag: number): number {
+  return Math.min(1, Math.max(0.3, Math.pow(10, -0.08 * mag)));
+}
+
 function hash01(n: number): number {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
   return x - Math.floor(x);
@@ -91,6 +96,7 @@ export function catalogToStars(catalog: CatalogData): Star[] {
       magnitude: s.mag,
       color: bvToRGB(s.bv),
       size: magToSize(s.mag),
+      brightness: magToBrightness(s.mag),
       twinklePhase: hash01(i * 3 + 0) * Math.PI * 2,
       twinkleSpeed: 0.5 + hash01(i * 3 + 1) * 1.5,
       twinkleAmp: 0.1 + hash01(i * 3 + 2) * 0.3,

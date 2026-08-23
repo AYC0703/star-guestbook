@@ -39,6 +39,7 @@ export function generateStars(): Star[] {
       magnitude: bright,
       color: pickColor(rng()),
       size: 1.2 + bright * 3.5 + rng() * 1.5,
+      brightness: 0.35 + bright * 0.65,
       twinklePhase: rng() * Math.PI * 2,
       twinkleSpeed: 0.6 + rng() * 2.4,
       twinkleAmp: 0.15 + rng() * 0.5,

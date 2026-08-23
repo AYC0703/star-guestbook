@@ -3,6 +3,7 @@ precision mediump float;
 varying vec3 vColor;
 varying float vState;
 varying float vTwinkle;
+varying float vBrightness;
 varying float vDist;
 
 uniform float uFadeStart;
@@ -41,6 +42,7 @@ void main() {
 
   float fade = 1.0 - smoothstep(uFadeStart, uFadeEnd, vDist);
   a *= (0.35 + 0.65 * fade);
+  a *= vBrightness;
 
   vec3 outColor = toSrgb(clamp(col, 0.0, 1.0));
   gl_FragColor = vec4(outColor, a);

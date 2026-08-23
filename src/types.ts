@@ -5,6 +5,7 @@ export interface Star {
   magnitude: number;
   color: [number, number, number];
   size: number;
+  brightness: number;
   twinklePhase: number;
   twinkleSpeed: number;
   twinkleAmp: number;

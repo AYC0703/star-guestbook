@@ -8,6 +8,7 @@ export interface CardData {
 
 export class MessageCard {
   onWrite: (() => void) | null = null;
+  onExport: (() => void) | null = null;
   onEdit: (() => void) | null = null;
   onDelete: (() => void) | null = null;
   onClose: (() => void) | null = null;
@@ -95,6 +96,10 @@ export class MessageCard {
       });
     }
 
+    const exportBtn = document.createElement('button');
+    exportBtn.className = 'btn btn-ghost';
+    exportBtn.textContent = '导出图片';
+    exportBtn.addEventListener('click', () => this.onExport?.());
     const editBtn = document.createElement('button');
     editBtn.className = 'btn btn-ghost';
     editBtn.textContent = '编辑';
@@ -103,7 +108,7 @@ export class MessageCard {
     delBtn.className = 'btn btn-danger';
     delBtn.textContent = '删除';
     delBtn.addEventListener('click', () => this.onDelete?.());
-    this.actions.append(editBtn, delBtn);
+    this.actions.append(exportBtn, editBtn, delBtn);
 
     if (this.reduceMotion) {
       text.querySelectorAll('.card-line').forEach((el) => el.classList.add('revealed'));

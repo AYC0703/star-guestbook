@@ -11,6 +11,7 @@ import { SettingsPanel } from './ui/SettingsPanel';
 import { Onboarding } from './ui/Onboarding';
 import { AmbientAudio } from './utils/audio';
 import { exportMessages, parseImport } from './data/exportImport';
+import { exportMessageCard } from './ui/exportCard';
 import { loadCatalog } from './data/catalog';
 import type { CatalogData } from './data/catalog';
 import type { Settings } from './types';
@@ -117,6 +118,14 @@ async function bootstrap(): Promise<void> {
   // 卡片
   card.onWrite = () => openFormForCreate();
   card.onEdit = () => openFormForEdit();
+  card.onExport = () => {
+    if (!session || !session.messageId) return;
+    const m = store.getById(session.messageId);
+    if (!m) return;
+    const star = scene.starField.getStar(session.index);
+    exportMessageCard(m, star.color);
+    toast.show('留言图片已导出', 'success');
+  };
   card.onDelete = async () => {
     if (!session || !session.messageId) return;
     const ok = await confirm.open('删除留言', '确定要删除这条留言吗？此操作不可撤销。', '删除');

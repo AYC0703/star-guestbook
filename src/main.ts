@@ -41,7 +41,6 @@ async function bootstrap(): Promise<void> {
     scene.setDrift(!s.reducedMotion);
     scene.setQuality(s.quality);
     scene.setConstellationLines(s.constellationLines);
-    scene.setConstellationNames(s.constellationNames);
     scene.setConstellationBounds(s.constellationBounds);
     document.body.classList.toggle('reduce-motion', s.reducedMotion);
   }

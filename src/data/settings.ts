@@ -17,7 +17,6 @@ export function defaultSettings(): Settings {
     showHint: true,
     onboarded: false,
     constellationLines: true,
-    constellationNames: true,
     constellationBounds: true,
   };
 }

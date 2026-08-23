@@ -10,7 +10,6 @@ import { PerformanceMonitor } from './PerformanceMonitor';
 import { QualityManager, QualityParams, QualitySetting } from './QualityManager';
 import { ConstellationLines } from './ConstellationLines';
 import { ConstellationBounds } from './ConstellationBounds';
-import { ConstellationNames } from './ConstellationNames';
 import { generateStars } from '../data/stars';
 import { catalogToStars } from '../data/catalog';
 import type { CatalogData } from '../data/catalog';
@@ -29,7 +28,6 @@ export class SceneManager {
   readonly quality: QualityManager;
   readonly constellationLines: ConstellationLines;
   readonly constellationBounds: ConstellationBounds;
-  readonly constellationNames: ConstellationNames;
 
   private starsGroup = new THREE.Group();
   private elapsed = 0;
@@ -59,12 +57,10 @@ export class SceneManager {
 
     this.constellationLines = new ConstellationLines(catalog ? catalog.lines : []);
     this.constellationBounds = new ConstellationBounds(catalog ? catalog.bounds : []);
-    this.constellationNames = new ConstellationNames(catalog ? catalog.names : []);
 
     this.starsGroup.add(
       this.constellationBounds.object,
       this.constellationLines.object,
-      this.constellationNames.group,
       this.starField.points,
       this.backgroundStars.points,
     );
@@ -112,10 +108,6 @@ export class SceneManager {
 
   setConstellationLines(b: boolean): void {
     this.constellationLines.setEnabled(b);
-  }
-
-  setConstellationNames(b: boolean): void {
-    this.constellationNames.setEnabled(b);
   }
 
   setConstellationBounds(b: boolean): void {
@@ -220,7 +212,6 @@ export class SceneManager {
     this.nebula.dispose();
     this.constellationLines.dispose();
     this.constellationBounds.dispose();
-    this.constellationNames.dispose();
     this.heroStar.dispose();
     this.renderer.dispose();
   }

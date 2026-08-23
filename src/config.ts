@@ -25,6 +25,4 @@ export const CONFIG = {
   moveSpeed: 800,
   flyToDuration: 1.0,
   constellationArcSegments: 12,
-  constellationLabelRadius: 5150,
-  constellationLabelScale: 3,
 };

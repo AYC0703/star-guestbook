@@ -53,7 +53,6 @@
 - stars.json：[ra, dec, mag, bv] 四元组数组，按视星等升序（亮 → 暗），共 5044 颗（≤6 等）
 - lines.json：星座连线折线数组（[ra, dec] 点序列）
 - bounds.json：星座边界环数组
-- names.json：[ra, dec, 中文名] 三元组数组（88 星座）
 
 恒星坐标经 raDecToDir 换算到半径 5000 的天球；B-V 色指数经 bvToRGB 映射为 RGB，星等经 magToSize 映射为点大小。
 

@@ -49,17 +49,6 @@ for (const f of boundsGeo.features) {
 }
 fs.writeFileSync(path.join(outDir, 'bounds.json'), JSON.stringify(bounds));
 
-// ---- 星座命名: [ra, dec, label] ----
-const namesGeo = readJSON('constellations.json');
-const names = [];
-for (const f of namesGeo.features) {
-  const [ra, dec] = f.geometry.coordinates;
-  const p = f.properties;
-  names.push([r2(ra), r2(dec), p.zh || p.name || p.desig || f.id]);
-}
-fs.writeFileSync(path.join(outDir, 'names.json'), JSON.stringify(names));
-
 console.log('stars:', stars.length);
 console.log('lines polylines:', lines.length);
 console.log('bounds rings:', bounds.length);
-console.log('names:', names.length);

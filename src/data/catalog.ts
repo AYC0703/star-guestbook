@@ -12,7 +12,6 @@ export interface CatalogData {
   stars: CatalogStar[];
   lines: number[][][];
   bounds: number[][][];
-  names: [number, number, string][];
 }
 
 const BASE = 'catalog/';
@@ -24,18 +23,16 @@ async function fetchJSON(url: string): Promise<unknown> {
 }
 
 export async function loadCatalog(): Promise<CatalogData> {
-  const [starsRaw, linesRaw, boundsRaw, namesRaw] = await Promise.all([
+  const [starsRaw, linesRaw, boundsRaw] = await Promise.all([
     fetchJSON(BASE + 'stars.json'),
     fetchJSON(BASE + 'lines.json'),
     fetchJSON(BASE + 'bounds.json'),
-    fetchJSON(BASE + 'names.json'),
   ]);
   const stars = (starsRaw as number[][]).map((s) => ({ ra: s[0], dec: s[1], mag: s[2], bv: s[3] }));
   return {
     stars,
     lines: linesRaw as number[][][],
     bounds: boundsRaw as number[][][],
-    names: namesRaw as [number, number, string][],
   };
 }
 

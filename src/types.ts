@@ -30,6 +30,5 @@ export interface Settings {
   showHint: boolean;
   onboarded: boolean;
   constellationLines: boolean;
-  constellationNames: boolean;
   constellationBounds: boolean;
 }

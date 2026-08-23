@@ -10,6 +10,7 @@ uniform float uPixelRatio;
 uniform float uSizeScale;
 uniform float uTwinkleFreq;
 uniform float uTwinkleAmp;
+uniform float uSizeAttenuation;
 
 varying vec3 vColor;
 varying float vState;
@@ -33,7 +34,7 @@ void main() {
   vState = aState;
 
   float size = aSize * uPixelRatio * uSizeScale;
-  float atten = 360.0 / vDist;
+  float atten = uSizeAttenuation / vDist;
   gl_PointSize = clamp(size * atten, 1.0, 80.0);
 
   gl_Position = projectionMatrix * mv;

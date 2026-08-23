@@ -16,6 +16,9 @@ export class SettingsPanel {
   private sound: HTMLInputElement;
   private motion: HTMLInputElement;
   private hint: HTMLInputElement;
+  private cLines: HTMLInputElement;
+  private cNames: HTMLInputElement;
+  private cBounds: HTMLInputElement;
   private importInput: HTMLInputElement;
 
   constructor() {
@@ -81,6 +84,18 @@ export class SettingsPanel {
     this.hint = hintRow.input;
     this.hint.addEventListener('change', () => this.emit());
 
+    const cLinesRow = this.toggleRow('星座连线');
+    this.cLines = cLinesRow.input;
+    this.cLines.addEventListener('change', () => this.emit());
+
+    const cNamesRow = this.toggleRow('星座命名');
+    this.cNames = cNamesRow.input;
+    this.cNames.addEventListener('change', () => this.emit());
+
+    const cBoundsRow = this.toggleRow('星座边界线');
+    this.cBounds = cBoundsRow.input;
+    this.cBounds.addEventListener('change', () => this.emit());
+
     const actions = document.createElement('div');
     actions.className = 'panel-actions';
     const exportBtn = document.createElement('button');
@@ -106,7 +121,7 @@ export class SettingsPanel {
     clearBtn.addEventListener('click', () => this.onClear?.());
     actions.append(exportBtn, importBtn, this.importInput, clearBtn);
 
-    body.append(freqRow.row, ampRow.row, qualityRow, soundRow.row, motionRow.row, hintRow.row, actions);
+    body.append(freqRow.row, ampRow.row, qualityRow, soundRow.row, motionRow.row, hintRow.row, cLinesRow.row, cNamesRow.row, cBoundsRow.row, actions);
     this.panel.append(header, body);
     document.body.appendChild(this.panel);
   }
@@ -153,6 +168,9 @@ export class SettingsPanel {
       sound: this.sound.checked,
       reducedMotion: this.motion.checked,
       showHint: this.hint.checked,
+      constellationLines: this.cLines.checked,
+      constellationNames: this.cNames.checked,
+      constellationBounds: this.cBounds.checked,
     });
   }
 
@@ -169,6 +187,9 @@ export class SettingsPanel {
     this.sound.checked = s.sound;
     this.motion.checked = s.reducedMotion;
     this.hint.checked = s.showHint;
+    this.cLines.checked = s.constellationLines;
+    this.cNames.checked = s.constellationNames;
+    this.cBounds.checked = s.constellationBounds;
     this.panel.classList.add('panel-visible');
   }
 

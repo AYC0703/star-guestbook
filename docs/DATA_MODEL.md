@@ -46,7 +46,20 @@
 
 键名：star-guestbook:settings，JSON 序列化整个 Settings 对象。
 
-## 种子星表生成
+## 真实星表目录（public/catalog/）
+
+由 scripts/build-catalog.mjs 预处理 d3-celestial 数据生成，运行时懒加载：
+
+- stars.json：[ra, dec, mag, bv] 四元组数组，按视星等升序（亮 → 暗），共 5044 颗（≤6 等）
+- lines.json：星座连线折线数组（[ra, dec] 点序列）
+- bounds.json：星座边界环数组
+- names.json：[ra, dec, 中文名] 三元组数组（88 星座）
+
+恒星坐标经 raDecToDir 换算到半径 5000 的天球；B-V 色指数经 bvToRGB 映射为 RGB，星等经 magToSize 映射为点大小。
+
+## 种子星表生成（程序化回退）
+
+星表加载失败时回退到该程序化星场：
 
 - 使用 mulberry32 伪随机数生成器，固定种子（CONFIG.seed），保证每次生成同一片星空
 - 方向在单位球上均匀分布，半径在 120..2200 之间向外偏置

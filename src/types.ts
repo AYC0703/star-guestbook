@@ -29,4 +29,7 @@ export interface Settings {
   sound: boolean;
   showHint: boolean;
   onboarded: boolean;
+  constellationLines: boolean;
+  constellationNames: boolean;
+  constellationBounds: boolean;
 }

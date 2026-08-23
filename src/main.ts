@@ -11,13 +11,28 @@ import { SettingsPanel } from './ui/SettingsPanel';
 import { Onboarding } from './ui/Onboarding';
 import { AmbientAudio } from './utils/audio';
 import { exportMessages, parseImport } from './data/exportImport';
+import { loadCatalog } from './data/catalog';
+import type { CatalogData } from './data/catalog';
 import type { Settings } from './types';
 
 async function bootstrap(): Promise<void> {
   const canvas = document.getElementById('scene') as HTMLCanvasElement | null;
   if (!canvas) throw new Error('找不到 #scene 画布');
 
-  const scene = new SceneManager(canvas);
+  const loading = document.createElement('div');
+  loading.className = 'catalog-loading';
+  loading.textContent = '正在加载星表…';
+  document.body.appendChild(loading);
+
+  let catalog: CatalogData | null = null;
+  try {
+    catalog = await loadCatalog();
+  } catch (e) {
+    console.warn('[star-guestbook] 星表加载失败，回退到程序化星场', e);
+  }
+  loading.remove();
+
+  const scene = new SceneManager(canvas, catalog);
   const settings = loadSettings();
 
   function applySettings(s: Settings): void {
@@ -25,6 +40,9 @@ async function bootstrap(): Promise<void> {
     scene.setReduceMotion(s.reducedMotion);
     scene.setDrift(!s.reducedMotion);
     scene.setQuality(s.quality);
+    scene.setConstellationLines(s.constellationLines);
+    scene.setConstellationNames(s.constellationNames);
+    scene.setConstellationBounds(s.constellationBounds);
     document.body.classList.toggle('reduce-motion', s.reducedMotion);
   }
   applySettings(settings);

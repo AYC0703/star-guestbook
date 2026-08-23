@@ -8,6 +8,12 @@ import { HeroStar } from './HeroStar';
 import { Interaction } from './Interaction';
 import { PerformanceMonitor } from './PerformanceMonitor';
 import { QualityManager, QualityParams, QualitySetting } from './QualityManager';
+import { ConstellationLines } from './ConstellationLines';
+import { ConstellationBounds } from './ConstellationBounds';
+import { ConstellationNames } from './ConstellationNames';
+import { generateStars } from '../data/stars';
+import { catalogToStars } from '../data/catalog';
+import type { CatalogData } from '../data/catalog';
 
 export class SceneManager {
   readonly renderer: THREE.WebGLRenderer;
@@ -21,6 +27,9 @@ export class SceneManager {
   readonly interaction: Interaction;
   readonly monitor = new PerformanceMonitor();
   readonly quality: QualityManager;
+  readonly constellationLines: ConstellationLines;
+  readonly constellationBounds: ConstellationBounds;
+  readonly constellationNames: ConstellationNames;
 
   private starsGroup = new THREE.Group();
   private elapsed = 0;
@@ -31,7 +40,7 @@ export class SceneManager {
   private clock = new THREE.Clock();
   private pendingReturn: { index: number; startWorld: THREE.Vector3 } | null = null;
 
-  constructor(private canvas: HTMLCanvasElement) {
+  constructor(private canvas: HTMLCanvasElement, catalog: CatalogData | null = null) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setClearColor(0x020308, 1);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -43,12 +52,22 @@ export class SceneManager {
     this.camera.position.set(0, 0, CONFIG.cameraStartDistance);
     this.camera.lookAt(0, 0, 0);
 
-    this.starField = new StarField();
+    this.starField = new StarField(catalog ? catalogToStars(catalog) : generateStars());
     this.backgroundStars = new BackgroundStars();
     this.nebula = new Nebula(CONFIG.nebulaRadius);
     this.camera.add(this.nebula.mesh);
 
-    this.starsGroup.add(this.starField.points, this.backgroundStars.points);
+    this.constellationLines = new ConstellationLines(catalog ? catalog.lines : []);
+    this.constellationBounds = new ConstellationBounds(catalog ? catalog.bounds : []);
+    this.constellationNames = new ConstellationNames(catalog ? catalog.names : []);
+
+    this.starsGroup.add(
+      this.constellationBounds.object,
+      this.constellationLines.object,
+      this.constellationNames.group,
+      this.starField.points,
+      this.backgroundStars.points,
+    );
     this.scene.add(this.camera);
     this.scene.add(this.starsGroup);
 
@@ -89,6 +108,18 @@ export class SceneManager {
 
   setDrift(b: boolean): void {
     this.driftEnabled = b;
+  }
+
+  setConstellationLines(b: boolean): void {
+    this.constellationLines.setEnabled(b);
+  }
+
+  setConstellationNames(b: boolean): void {
+    this.constellationNames.setEnabled(b);
+  }
+
+  setConstellationBounds(b: boolean): void {
+    this.constellationBounds.setEnabled(b);
   }
 
   lockControls(b: boolean): void {
@@ -187,6 +218,9 @@ export class SceneManager {
     this.starField.dispose();
     this.backgroundStars.dispose();
     this.nebula.dispose();
+    this.constellationLines.dispose();
+    this.constellationBounds.dispose();
+    this.constellationNames.dispose();
     this.heroStar.dispose();
     this.renderer.dispose();
   }

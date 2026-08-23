@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Star } from '../types';
-import { generateStars } from '../data/stars';
+import { CONFIG } from '../config';
 import starVertexShader from '../shaders/stars.vert.glsl?raw';
 import starFragmentShader from '../shaders/stars.frag.glsl?raw';
 
@@ -14,8 +14,8 @@ export class StarField {
   private state: Float32Array;
   private messageSet = new Set<string>();
 
-  constructor() {
-    this.stars = generateStars();
+  constructor(stars: Star[]) {
+    this.stars = stars;
     const n = this.stars.length;
     const positions = new Float32Array(n * 3);
     const sizes = new Float32Array(n);
@@ -57,8 +57,9 @@ export class StarField {
         uSizeScale: { value: 1 },
         uTwinkleFreq: { value: 1 },
         uTwinkleAmp: { value: 0.5 },
-        uFadeStart: { value: 4200 },
-        uFadeEnd: { value: 6400 },
+        uSizeAttenuation: { value: CONFIG.starSizeAttenuation },
+        uFadeStart: { value: 8000 },
+        uFadeEnd: { value: 9000 },
       },
       transparent: true,
       depthWrite: false,

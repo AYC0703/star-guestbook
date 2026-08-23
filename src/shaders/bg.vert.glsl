@@ -15,6 +15,6 @@ void main() {
   vDist = length(mv.xyz);
   vColor = aColor;
   vTwinkle = 0.6 + 0.4 * sin(uTime * aSpeed + aPhase);
-  gl_PointSize = clamp(aSize * uPixelRatio * (200.0 / vDist), 0.5, 10.0);
+  gl_PointSize = clamp(aSize * uPixelRatio * (1200.0 / vDist), 0.5, 10.0);
   gl_Position = projectionMatrix * mv;
 }

@@ -107,7 +107,7 @@ export class CameraController {
       dir.normalize();
     }
     const dist = Math.min(900, Math.max(180, targetPos.length() * 0.45));
-    const toPos = targetPos.clone().add(dir.multiplyScalar(dist));
+    const toPos = targetPos.clone().add(dir.multiplyScalar(-dist));
 
     this.fly = { fromPos, toPos, fromTarget, toTarget, start: performance.now() / 1000, duration, onComplete };
     this.controls.enabled = false;

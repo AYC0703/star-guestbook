@@ -16,6 +16,9 @@ export function defaultSettings(): Settings {
     sound: false,
     showHint: true,
     onboarded: false,
+    constellationLines: true,
+    constellationNames: true,
+    constellationBounds: true,
   };
 }
 

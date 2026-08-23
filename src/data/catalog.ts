@@ -71,7 +71,7 @@ export function bvToRGB(bv: number): [number, number, number] {
 
 // 星等 -> 点大小（压缩动态范围，亮星更大）
 export function magToSize(mag: number): number {
-  return Math.min(9, Math.max(0.9, 2.6 * Math.pow(10, -0.17 * mag)));
+  return Math.min(9, Math.max(0.9, 2.6 * Math.pow(10, -0.15 * mag)));
 }
 
 // 星等 -> 发光强度系数（压缩动态范围，约 [0.3, 1]，星等越小越亮）

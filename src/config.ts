@@ -7,7 +7,7 @@ export const CONFIG = {
   backgroundRadiusMin: 5600,
   backgroundRadiusMax: 7800,
   catalogRadius: 5000,
-  starSizeAttenuation: 30000,
+  starSizeAttenuation: 40000,
   cameraFov: 60,
   cameraStartDistance: 1400,
   near: 0.1,

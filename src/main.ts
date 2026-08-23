@@ -124,9 +124,9 @@ async function bootstrap(): Promise<void> {
     if (!session || !session.messageId) return;
     const m = store.getById(session.messageId);
     if (!m) return;
-    const choice = await exportDialog.open();
-    if (!choice) return;
     const star = scene.starField.getStar(session.index);
+    const choice = await exportDialog.open(m, star.color);
+    if (!choice) return;
     exportMessageCard(m, star.color, choice);
     toast.show('留言图片已导出', 'success');
   };

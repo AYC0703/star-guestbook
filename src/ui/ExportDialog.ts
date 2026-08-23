@@ -1,11 +1,15 @@
-import { ASPECT_RATIOS } from './exportCard';
+import { ASPECT_RATIOS, renderMessageCard } from './exportCard';
 import type { AspectRatio, ExportOptions } from './exportCard';
+import type { Message } from '../types';
 
 export class ExportDialog {
   private overlay: HTMLElement;
   private ratioButtons = new Map<AspectRatio, HTMLButtonElement>();
   private truncateInput: HTMLInputElement;
+  private previewImg: HTMLImageElement;
   private selected: AspectRatio = '3:4';
+  private message: Message | null = null;
+  private starColor: [number, number, number] = [1, 1, 1];
   private resolve: ((v: ExportOptions | null) => void) | null = null;
 
   constructor() {
@@ -21,6 +25,13 @@ export class ExportDialog {
     const title = document.createElement('h3');
     title.className = 'dialog-title';
     title.textContent = '导出图片';
+
+    const previewWrap = document.createElement('div');
+    previewWrap.className = 'preview-wrap';
+    this.previewImg = document.createElement('img');
+    this.previewImg.className = 'preview-img';
+    this.previewImg.alt = '导出预览';
+    previewWrap.appendChild(this.previewImg);
 
     const ratioLabel = document.createElement('label');
     ratioLabel.className = 'field-label';
@@ -58,13 +69,14 @@ export class ExportDialog {
     exportBtn.textContent = '导出';
     actions.append(cancelBtn, exportBtn);
 
-    dialog.append(title, ratioLabel, truncateRow, actions);
+    dialog.append(title, previewWrap, ratioLabel, truncateRow, actions);
     this.overlay.appendChild(dialog);
     document.body.appendChild(this.overlay);
 
     cancelBtn.addEventListener('click', () => this.settle(null));
     exportBtn.addEventListener('click', () => this.settle({ ratio: this.selected, truncate: this.truncateInput.checked }));
     this.overlay.addEventListener('click', (e) => { if (e.target === this.overlay) this.settle(null); });
+    this.truncateInput.addEventListener('change', () => this.renderPreview());
 
     this.select(this.selected);
   }
@@ -74,13 +86,26 @@ export class ExportDialog {
     this.ratioButtons.forEach((btn, key) => {
       btn.classList.toggle('ratio-btn-active', key === r);
     });
+    this.renderPreview();
+  }
+
+  private renderPreview(): void {
+    if (!this.message) return;
+    const canvas = renderMessageCard(this.message, this.starColor, { ratio: this.selected, truncate: this.truncateInput.checked });
+    this.previewImg.src = canvas.toDataURL('image/png');
   }
 
   get isOpen(): boolean {
     return this.overlay.classList.contains('overlay-visible');
   }
 
-  open(): Promise<ExportOptions | null> {
+  open(message: Message, starColor: [number, number, number]): Promise<ExportOptions | null> {
+    this.message = message;
+    this.starColor = starColor;
+    this.ratioButtons.forEach((btn, key) => {
+      btn.classList.toggle('ratio-btn-active', key === this.selected);
+    });
+    this.renderPreview();
     this.overlay.classList.add('overlay-visible');
     return new Promise((res) => { this.resolve = res; });
   }

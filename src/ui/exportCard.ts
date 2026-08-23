@@ -21,7 +21,27 @@ function ratioToDimensions(ratio: AspectRatio): [number, number] {
   return [Math.round((LONG * w) / h), LONG];
 }
 
-export function exportMessageCard(message: Message, starColor: [number, number, number], options: ExportOptions): void {
+function hashString(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function renderMessageCard(message: Message, starColor: [number, number, number], options: ExportOptions): HTMLCanvasElement {
   const dims = ratioToDimensions(options.ratio);
   const width = dims[0];
   const height = dims[1];
@@ -29,8 +49,23 @@ export function exportMessageCard(message: Message, starColor: [number, number, 
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-  draw(canvas, ctx, message, starColor, width, height, options.truncate);
+  if (ctx) draw(canvas, ctx, message, starColor, width, height, options.truncate);
+  return canvas;
+}
+
+export function exportMessageCard(message: Message, starColor: [number, number, number], options: ExportOptions): void {
+  const canvas = renderMessageCard(message, starColor, options);
+  canvas.toBlob((blob) => {
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'star-message-' + Date.now() + '.png';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }, 'image/png');
 }
 
 function draw(
@@ -52,7 +87,7 @@ function draw(
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, width, height);
 
-  drawBackgroundStars(ctx, width, height);
+  drawBackgroundStars(ctx, width, height, hashString(message.id));
 
   const cy = height * 0.2;
 
@@ -101,18 +136,6 @@ function draw(
   ctx.fillStyle = '#4a5870';
   ctx.font = '400 ' + Math.round(24 * u) + 'px ' + FONT_FAMILY;
   ctx.fillText('星语留言 · STAR GUESTBOOK', cx, height - 55 * u);
-
-  canvas.toBlob((blob) => {
-    if (!blob) return;
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'star-message-' + Date.now() + '.png';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }, 'image/png');
 }
 
 function layoutContent(
@@ -167,12 +190,13 @@ function drawStar(ctx: CanvasRenderingContext2D, cx: number, cy: number, color: 
   ctx.stroke();
 }
 
-function drawBackgroundStars(ctx: CanvasRenderingContext2D, width: number, height: number): void {
+function drawBackgroundStars(ctx: CanvasRenderingContext2D, width: number, height: number, seed: number): void {
+  const rng = mulberry32(seed);
   for (let i = 0; i < 150; i++) {
-    const x = Math.random() * width;
-    const y = Math.random() * height;
-    const r = Math.random() * 1.6 + 0.3;
-    const a = Math.random() * 0.55 + 0.08;
+    const x = rng() * width;
+    const y = rng() * height;
+    const r = rng() * 1.6 + 0.3;
+    const a = rng() * 0.55 + 0.08;
     ctx.fillStyle = 'rgba(255,255,255,' + a.toFixed(3) + ')';
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);

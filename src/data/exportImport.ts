@@ -1,4 +1,5 @@
 import { CONFIG } from '../config';
+import { sanitizeText } from '../utils/validation';
 import type { Message } from '../types';
 
 export function exportMessages(messages: Message[]): void {
@@ -30,9 +31,9 @@ export function parseImport(text: string): Message[] {
 function normalizeMessage(m: unknown, i: number): Message | null {
   if (!m || typeof m !== 'object') return null;
   const o = m as Record<string, unknown>;
-  const content = typeof o.content === 'string' ? o.content.trim().slice(0, CONFIG.maxContentLength) : '';
+  const content = sanitizeText(typeof o.content === 'string' ? o.content : '').trim().slice(0, CONFIG.maxContentLength);
   if (!content) return null;
-  const author = typeof o.author === 'string' ? o.author.trim().slice(0, CONFIG.maxAuthorLength) : '';
+  const author = sanitizeText(typeof o.author === 'string' ? o.author : '').trim().slice(0, CONFIG.maxAuthorLength);
   const createdAt = typeof o.createdAt === 'number' ? o.createdAt : Date.now();
   const updatedAt = typeof o.updatedAt === 'number' ? o.updatedAt : createdAt;
 

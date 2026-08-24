@@ -48,3 +48,11 @@
 - 需 WebGL2（Three.js r160 默认）。Chrome / Firefox / Safari / Edge 最新版均支持
 - 仅用指针事件，统一鼠标与触摸
 - 尊重 prefers-reduced-motion，并允许手动开启「减少动态效果」
+
+## 后端性能
+
+- Prisma 连接池（默认即可，生产可调连接数）
+- 列表 / 公开留言 / 搜索 / 通知均分页（limit/offset，单页上限 100）
+- 关键查询建索引：messages(starId, isPublic)、messages(userId, createdAt)、replies(messageId, createdAt)、notifications(userId, read, createdAt)
+- 登录 / 注册接口有内存版限流（防暴力破解）
+- 密码 bcrypt（成本 10），JWT 无状态校验

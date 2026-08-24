@@ -117,6 +117,28 @@ export function apiReplyToReply(r: ApiReplyDto): Reply {
   return { id: r.id, content: r.content, authorUsername: r.authorUsername, createdAt: new Date(r.createdAt).getTime() };
 }
 
+export interface SearchResult {
+  id: string;
+  starId: string;
+  author: string;
+  content: string;
+  createdAt: number;
+  reactionCounts: Record<string, number>;
+  myReaction: string | null;
+}
+
+export function apiMessageToSearchResult(m: ApiMessageDto): SearchResult {
+  return {
+    id: m.id,
+    starId: m.starId,
+    author: m.author,
+    content: m.content,
+    createdAt: new Date(m.createdAt).getTime(),
+    reactionCounts: m.reactionCounts ?? {},
+    myReaction: m.myReaction ?? null,
+  };
+}
+
 export const api = {
   register(username: string, password: string): Promise<AuthResponse> {
     return request('/auth/register', { method: 'POST', body: JSON.stringify({ username, password }) });
@@ -187,5 +209,12 @@ export const api = {
   },
   readAllNotifications(): Promise<{ read: boolean }> {
     return request('/notifications/read-all', { method: 'POST' });
+  },
+  searchMessages(q: string, query: { limit?: number; offset?: number } = {}): Promise<{ messages: ApiMessageDto[]; total: number; limit: number; offset: number }> {
+    const params = new URLSearchParams();
+    params.set('q', q);
+    if (query.limit) params.set('limit', String(query.limit));
+    if (query.offset) params.set('offset', String(query.offset));
+    return request('/search?' + params.toString());
   },
 };

@@ -287,6 +287,8 @@ body {
 .badge { position: absolute; top: -2px; right: -2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--accent); color: #1a1206; font-size: 11px; line-height: 16px; text-align: center; }
 .icon-btn { position: relative; }
 .notification-unread { background: rgba(232, 180, 90, 0.06); }
+.search-dialog { width: 480px; }
+.search-results { max-height: 320px; overflow-y: auto; margin-top: 12px; }
 .notification-text { font-size: 13px; color: var(--text); }
 
 @keyframes lineIn {

@@ -66,6 +66,12 @@ export const replySchema = z.object({
   content: z.string().trim().min(1, '回复内容不能为空').max(500, '回复内容不能超过 500 字'),
 });
 
+export const searchQuerySchema = z.object({
+  q: z.string().trim().min(1, '请输入搜索关键词').max(100),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+
 export const notificationsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
   offset: z.coerce.number().int().min(0).default(0),

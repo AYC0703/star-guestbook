@@ -16,11 +16,12 @@ import { ExportDialog } from './ui/ExportDialog';
 import { loadCatalog } from './data/catalog';
 import type { CatalogData } from './data/catalog';
 import type { Settings, Message } from './types';
-import { api, apiMessageToMessage, apiMessageToPublicMessage, apiReplyToReply, ApiError } from './api/client';
+import { api, apiMessageToMessage, apiMessageToPublicMessage, apiMessageToSearchResult, apiReplyToReply, ApiError } from './api/client';
 import type { PublicMessage, Reply } from './api/client';
 import { isLoggedIn, logout, restoreSession, currentUsername } from './api/auth';
 import { LoginDialog } from './ui/LoginDialog';
 import { NotificationPanel } from './ui/NotificationPanel';
+import { SearchDialog } from './ui/SearchDialog';
 
 async function bootstrap(): Promise<void> {
   const canvas = document.getElementById('scene') as HTMLCanvasElement | null;
@@ -64,6 +65,7 @@ async function bootstrap(): Promise<void> {
   const audio = new AmbientAudio();
   const loginDialog = new LoginDialog();
   const notificationPanel = new NotificationPanel();
+  const searchDialog = new SearchDialog();
 
   // ---- 认证与云端同步 ----
   async function syncCloud(): Promise<void> {
@@ -222,6 +224,7 @@ async function bootstrap(): Promise<void> {
     if (form.isOpen || card.isOpen) closeStar();
     else if (list.isOpen) list.close();
     else if (notificationPanel.isOpen) notificationPanel.close();
+    else if (searchDialog.isOpen) searchDialog.close();
     else if (settingsPanel.isOpen) settingsPanel.close();
   };
 
@@ -459,6 +462,29 @@ async function bootstrap(): Promise<void> {
 
   setInterval(() => { updateNotifyBadge(); }, 30000);
 
+  const btnSearch = document.getElementById('btn-search');
+  btnSearch?.addEventListener('click', () => {
+    if (session) closeStar();
+    searchDialog.open();
+  });
+  searchDialog.onSearch = async (q) => {
+    try {
+      const r = await api.searchMessages(q, { limit: 50 });
+      return r.messages.map(apiMessageToSearchResult);
+    } catch {
+      return [];
+    }
+  };
+  searchDialog.onLocate = (starId) => {
+    searchDialog.close();
+    const idx = scene.starField.indexOf(starId);
+    if (idx >= 0) {
+      scene.setInteractionEnabled(false);
+      scene.flyCameraToStar(idx, () => openStar(idx));
+    }
+  };
+  searchDialog.onClose = () => searchDialog.close();
+
   // 数据同步
   await store.init();
   store.subscribe(() => {
@@ -471,6 +497,7 @@ async function bootstrap(): Promise<void> {
     if (e.key !== 'Escape') return;
     if (form.isOpen) { form.hide(); closeStar(); }
     else if (loginDialog.isOpen) loginDialog.hide();
+    else if (searchDialog.isOpen) searchDialog.close();
     else if (exportDialog.isOpen) exportDialog.close();
     else if (card.isOpen) closeStar();
     else if (confirm.isOpen) confirm.close();

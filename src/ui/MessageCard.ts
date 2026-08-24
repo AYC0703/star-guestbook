@@ -1,6 +1,6 @@
 import type { Message } from '../types';
 import { ALLOWED_REACTIONS } from '../api/client';
-import type { PublicMessage } from '../api/client';
+import type { PublicMessage, Reply } from '../api/client';
 import { formatRelative, formatAbsolute } from '../utils/time';
 
 export interface CardData {
@@ -8,6 +8,7 @@ export interface CardData {
   starId: string;
   publicMessages: PublicMessage[];
   isPublic: boolean;
+  loggedIn: boolean;
 }
 
 export class MessageCard {
@@ -18,6 +19,8 @@ export class MessageCard {
   onClose: (() => void) | null = null;
   onTogglePublic: ((isPublic: boolean) => void) | null = null;
   onReact: ((messageId: string, emoji: string) => void) | null = null;
+  onLoadReplies: ((messageId: string) => Promise<Reply[]>) | null = null;
+  onReply: ((messageId: string, content: string) => Promise<void>) | null = null;
 
   private overlay: HTMLElement;
   private card: HTMLElement;
@@ -61,24 +64,24 @@ export class MessageCard {
     this.reduceMotion = reduceMotion;
     this.content.replaceChildren();
     this.actions.replaceChildren();
-    if (data.message) this.renderMessage(data.message, data.isPublic);
+    if (data.message) this.renderMessage(data.message, data.isPublic, data.loggedIn);
     else this.renderEmpty();
-    this.renderPublic(data.publicMessages);
+    this.renderPublic(data.publicMessages, data.loggedIn);
     this.overlay.classList.add('overlay-visible');
     this.closeBtn.focus();
   }
 
-  refreshPublicMessages(messages: PublicMessage[]): void {
+  refreshPublicMessages(messages: PublicMessage[], loggedIn: boolean): void {
     const el = this.content.querySelector('.public-section');
     if (el) el.remove();
-    this.renderPublic(messages);
+    this.renderPublic(messages, loggedIn);
   }
 
   hide(): void {
     this.overlay.classList.remove('overlay-visible');
   }
 
-  private renderMessage(m: Message, isPublic: boolean): void {
+  private renderMessage(m: Message, isPublic: boolean, loggedIn: boolean): void {
     const head = document.createElement('div');
     head.className = 'card-head';
     const author = document.createElement('span');
@@ -115,6 +118,8 @@ export class MessageCard {
     checkbox.addEventListener('change', () => this.onTogglePublic?.(checkbox.checked));
     publicRow.append(publicLabel, checkbox);
     this.content.appendChild(publicRow);
+
+    if (loggedIn) this.content.appendChild(this.renderReplySection(m.id));
 
     if (!this.reduceMotion) {
       text.addEventListener('click', () => {
@@ -169,7 +174,7 @@ export class MessageCard {
     this.actions.appendChild(writeBtn);
   }
 
-  private renderPublic(messages: PublicMessage[]): void {
+  private renderPublic(messages: PublicMessage[], loggedIn: boolean): void {
     const section = document.createElement('div');
     section.className = 'public-section';
     const title = document.createElement('div');
@@ -184,13 +189,13 @@ export class MessageCard {
       section.appendChild(empty);
     } else {
       for (const m of messages) {
-        section.appendChild(this.renderPublicItem(m));
+        section.appendChild(this.renderPublicItem(m, loggedIn));
       }
     }
     this.content.appendChild(section);
   }
 
-  private renderPublicItem(m: PublicMessage): HTMLElement {
+  private renderPublicItem(m: PublicMessage, loggedIn: boolean): HTMLElement {
     const item = document.createElement('div');
     item.className = 'public-item';
 
@@ -222,6 +227,85 @@ export class MessageCard {
     }
     item.appendChild(reactions);
 
+    if (loggedIn) item.appendChild(this.renderReplySection(m.id));
+
     return item;
+  }
+
+  private renderReplySection(messageId: string): HTMLElement {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'reply-section';
+
+    const toggleBtn = document.createElement('button');
+    toggleBtn.type = 'button';
+    toggleBtn.className = 'btn btn-ghost reply-toggle';
+    toggleBtn.textContent = '💬 回复';
+    wrapper.appendChild(toggleBtn);
+
+    const body = document.createElement('div');
+    body.className = 'reply-body';
+    body.style.display = 'none';
+    wrapper.appendChild(body);
+
+    let loaded = false;
+    toggleBtn.addEventListener('click', async () => {
+      const open = body.style.display !== 'none';
+      body.style.display = open ? 'none' : 'block';
+      if (!open && !loaded) {
+        loaded = true;
+        body.textContent = '加载中…';
+        const replies = await (this.onLoadReplies?.(messageId) ?? Promise.resolve([]));
+        body.replaceChildren();
+        this.renderReplyBody(body, messageId, replies);
+      }
+    });
+
+    return wrapper;
+  }
+
+  private renderReplyBody(body: HTMLElement, messageId: string, replies: Reply[]): void {
+    if (replies.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'reply-empty';
+      empty.textContent = '还没有回复';
+      body.appendChild(empty);
+    } else {
+      for (const r of replies) {
+        const item = document.createElement('div');
+        item.className = 'reply-item';
+        const name = document.createElement('span');
+        name.className = 'reply-author';
+        name.textContent = r.authorUsername + '：';
+        const txt = document.createElement('span');
+        txt.className = 'reply-content';
+        txt.textContent = r.content;
+        item.append(name, txt);
+        body.appendChild(item);
+      }
+    }
+
+    const input = document.createElement('textarea');
+    input.className = 'field-input reply-input';
+    input.rows = 2;
+    input.placeholder = '写下回复…';
+    const sendBtn = document.createElement('button');
+    sendBtn.type = 'button';
+    sendBtn.className = 'btn btn-primary reply-send';
+    sendBtn.textContent = '发送';
+    sendBtn.addEventListener('click', async () => {
+      const content = input.value.trim();
+      if (!content) return;
+      sendBtn.disabled = true;
+      try {
+        await this.onReply?.(messageId, content);
+        input.value = '';
+        const updated = await (this.onLoadReplies?.(messageId) ?? Promise.resolve([]));
+        body.replaceChildren();
+        this.renderReplyBody(body, messageId, updated);
+      } finally {
+        sendBtn.disabled = false;
+      }
+    });
+    body.append(input, sendBtn);
   }
 }

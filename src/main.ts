@@ -16,10 +16,11 @@ import { ExportDialog } from './ui/ExportDialog';
 import { loadCatalog } from './data/catalog';
 import type { CatalogData } from './data/catalog';
 import type { Settings, Message } from './types';
-import { api, apiMessageToMessage, apiMessageToPublicMessage, ApiError } from './api/client';
-import type { PublicMessage } from './api/client';
+import { api, apiMessageToMessage, apiMessageToPublicMessage, apiReplyToReply, ApiError } from './api/client';
+import type { PublicMessage, Reply } from './api/client';
 import { isLoggedIn, logout, restoreSession, currentUsername } from './api/auth';
 import { LoginDialog } from './ui/LoginDialog';
+import { NotificationPanel } from './ui/NotificationPanel';
 
 async function bootstrap(): Promise<void> {
   const canvas = document.getElementById('scene') as HTMLCanvasElement | null;
@@ -62,6 +63,7 @@ async function bootstrap(): Promise<void> {
   const onboarding = new Onboarding();
   const audio = new AmbientAudio();
   const loginDialog = new LoginDialog();
+  const notificationPanel = new NotificationPanel();
 
   // ---- 认证与云端同步 ----
   async function syncCloud(): Promise<void> {
@@ -153,6 +155,7 @@ async function bootstrap(): Promise<void> {
   loginDialog.onSuccess = async () => {
     await onAuthenticated();
     updateAuthButton();
+    updateNotifyBadge();
     toast.show('已登录' + (currentUsername() ? '：' + currentUsername() : ''), 'success');
   };
 
@@ -177,6 +180,7 @@ async function bootstrap(): Promise<void> {
         starId: session.starId,
         publicMessages,
         isPublic: m?.isPublic ?? false,
+        loggedIn: isLoggedIn(),
       }, settings.reducedMotion);
     });
   }
@@ -217,6 +221,7 @@ async function bootstrap(): Promise<void> {
   scene.interaction.onBackgroundClick = () => {
     if (form.isOpen || card.isOpen) closeStar();
     else if (list.isOpen) list.close();
+    else if (notificationPanel.isOpen) notificationPanel.close();
     else if (settingsPanel.isOpen) settingsPanel.close();
   };
 
@@ -248,11 +253,22 @@ async function bootstrap(): Promise<void> {
       else await api.react(messageId, emoji);
       if (session) {
         const publicMessages = await loadPublicMessages(session.starId);
-        card.refreshPublicMessages(publicMessages);
+        card.refreshPublicMessages(publicMessages, isLoggedIn());
       }
     } catch (e) {
       toast.show(e instanceof ApiError ? e.message : '操作失败', 'error');
     }
+  };
+  card.onLoadReplies = async (messageId) => {
+    try {
+      const r = await api.getReplies(messageId);
+      return r.replies.map(apiReplyToReply);
+    } catch {
+      return [] as Reply[];
+    }
+  };
+  card.onReply = async (messageId, content) => {
+    await api.createReply(messageId, content);
   };
   card.onDelete = async () => {
     if (!session || !session.messageId) return;
@@ -379,6 +395,70 @@ async function bootstrap(): Promise<void> {
   });
   updateAuthButton();
 
+  const btnNotify = document.getElementById('btn-notify');
+  const notifyBadge = document.getElementById('notify-badge');
+
+  async function updateNotifyBadge(): Promise<void> {
+    if (!notifyBadge) return;
+    if (!isLoggedIn()) { notifyBadge.hidden = true; return; }
+    try {
+      const r = await api.getUnreadCount();
+      if (r.count > 0) {
+        notifyBadge.textContent = r.count > 99 ? '99+' : String(r.count);
+        notifyBadge.hidden = false;
+      } else {
+        notifyBadge.hidden = true;
+      }
+    } catch {
+      notifyBadge.hidden = true;
+    }
+  }
+
+  async function refreshNotifications(): Promise<void> {
+    try {
+      const r = await api.getNotifications({ limit: 100 });
+      notificationPanel.refresh(r.notifications.map((n) => ({
+        id: n.id,
+        type: n.type,
+        messageId: n.messageId,
+        read: n.read,
+        createdAt: new Date(n.createdAt).getTime(),
+        actorUsername: n.actorUsername,
+      })));
+    } catch {
+      toast.show('通知加载失败', 'error');
+    }
+  }
+
+  btnNotify?.addEventListener('click', async () => {
+    if (!isLoggedIn()) { toast.show('请先登录', 'info'); return; }
+    notificationPanel.toggle();
+    if (notificationPanel.isOpen) {
+      await refreshNotifications();
+      await api.readAllNotifications();
+      updateNotifyBadge();
+    }
+  });
+  notificationPanel.onClose = () => notificationPanel.close();
+  notificationPanel.onReadAll = async () => {
+    await api.readAllNotifications();
+    updateNotifyBadge();
+    await refreshNotifications();
+  };
+  notificationPanel.onLocate = (messageId) => {
+    notificationPanel.close();
+    const msg = store.getById(messageId);
+    if (msg) {
+      const idx = scene.starField.indexOf(msg.starId);
+      if (idx >= 0) {
+        scene.setInteractionEnabled(false);
+        scene.flyCameraToStar(idx, () => openStar(idx));
+      }
+    }
+  };
+
+  setInterval(() => { updateNotifyBadge(); }, 30000);
+
   // 数据同步
   await store.init();
   store.subscribe(() => {
@@ -395,6 +475,7 @@ async function bootstrap(): Promise<void> {
     else if (card.isOpen) closeStar();
     else if (confirm.isOpen) confirm.close();
     else if (list.isOpen) list.close();
+    else if (notificationPanel.isOpen) notificationPanel.close();
     else if (settingsPanel.isOpen) settingsPanel.close();
     else if (onboarding.isOpen) onboarding.close();
   });
@@ -427,6 +508,7 @@ async function bootstrap(): Promise<void> {
     .then(async (restored) => {
       if (restored) await onAuthenticated();
       updateAuthButton();
+      updateNotifyBadge();
     })
     .catch(() => updateAuthButton());
 }

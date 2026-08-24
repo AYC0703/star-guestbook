@@ -90,6 +90,33 @@ export function apiMessageToPublicMessage(m: ApiMessageDto): PublicMessage {
   };
 }
 
+export interface ApiReplyDto {
+  id: string;
+  content: string;
+  authorUsername: string;
+  createdAt: string;
+}
+
+export interface ApiNotificationDto {
+  id: string;
+  type: string;
+  messageId: string;
+  read: boolean;
+  createdAt: string;
+  actorUsername: string;
+}
+
+export interface Reply {
+  id: string;
+  content: string;
+  authorUsername: string;
+  createdAt: number;
+}
+
+export function apiReplyToReply(r: ApiReplyDto): Reply {
+  return { id: r.id, content: r.content, authorUsername: r.authorUsername, createdAt: new Date(r.createdAt).getTime() };
+}
+
 export const api = {
   register(username: string, password: string): Promise<AuthResponse> {
     return request('/auth/register', { method: 'POST', body: JSON.stringify({ username, password }) });
@@ -138,5 +165,27 @@ export const api = {
   },
   unreact(messageId: string): Promise<{ message: ApiMessageDto }> {
     return request('/messages/' + messageId + '/reactions', { method: 'DELETE' });
+  },
+  getReplies(messageId: string): Promise<{ replies: ApiReplyDto[] }> {
+    return request('/messages/' + messageId + '/replies');
+  },
+  createReply(messageId: string, content: string): Promise<{ reply: ApiReplyDto }> {
+    return request('/messages/' + messageId + '/replies', { method: 'POST', body: JSON.stringify({ content }) });
+  },
+  deleteReply(messageId: string, replyId: string): Promise<{ deleted: boolean }> {
+    return request('/messages/' + messageId + '/replies/' + replyId, { method: 'DELETE' });
+  },
+  getNotifications(query: { limit?: number; offset?: number } = {}): Promise<{ notifications: ApiNotificationDto[]; total: number; limit: number; offset: number }> {
+    const params = new URLSearchParams();
+    if (query.limit) params.set('limit', String(query.limit));
+    if (query.offset) params.set('offset', String(query.offset));
+    const qs = params.toString();
+    return request('/notifications' + (qs ? '?' + qs : ''));
+  },
+  getUnreadCount(): Promise<{ count: number }> {
+    return request('/notifications/unread-count');
+  },
+  readAllNotifications(): Promise<{ read: boolean }> {
+    return request('/notifications/read-all', { method: 'POST' });
   },
 };

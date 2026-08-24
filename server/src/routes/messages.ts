@@ -1,11 +1,12 @@
 import { Hono } from 'hono';
 import type { AppEnv } from '../types.js';
+import type { Reply, User } from '@prisma/client';
 import { prisma } from '../db/client.js';
 import { env } from '../config/env.js';
 import { authMiddleware } from '../middleware/auth.js';
 import { ok, fail } from '../lib/response.js';
 import { toMessageDto } from '../lib/message-dto.js';
-import { parse, createMessageSchema, updateMessageSchema, listMessagesQuerySchema, importMessagesSchema, reactionSchema } from '../lib/validation.js';
+import { parse, createMessageSchema, updateMessageSchema, listMessagesQuerySchema, importMessagesSchema, reactionSchema, replySchema } from '../lib/validation.js';
 
 export const messages = new Hono<AppEnv>();
 
@@ -90,11 +91,18 @@ messages.post('/:id/reactions', async (c) => {
   const existing = await prisma.message.findUnique({ where: { id } });
   if (!existing) return c.json(fail('NOT_FOUND', '留言不存在'), 404);
 
+  const prev = await prisma.reaction.findUnique({ where: { messageId_userId: { messageId: id, userId } } });
   await prisma.reaction.upsert({
     where: { messageId_userId: { messageId: id, userId } },
     create: { messageId: id, userId, emoji: r.data.emoji },
     update: { emoji: r.data.emoji },
   });
+
+  if (!prev && existing.userId !== userId) {
+    await prisma.notification.create({
+      data: { userId: existing.userId, actorId: userId, type: 'reaction', messageId: id },
+    });
+  }
 
   const message = await prisma.message.findUnique({ where: { id }, include: { reactions: true } });
   return c.json(ok({ message: toMessageDto(message!, userId) }));
@@ -108,6 +116,59 @@ messages.delete('/:id/reactions', async (c) => {
   const message = await prisma.message.findUnique({ where: { id }, include: { reactions: true } });
   if (!message) return c.json(fail('NOT_FOUND', '留言不存在'), 404);
   return c.json(ok({ message: toMessageDto(message, userId) }));
+});
+
+function toReplyDto(r: Reply & { user: User }) {
+  return {
+    id: r.id,
+    content: r.content,
+    authorUsername: r.user.username,
+    createdAt: r.createdAt.toISOString(),
+  };
+}
+
+messages.get('/:id/replies', async (c) => {
+  const id = c.req.param('id');
+  const replies = await prisma.reply.findMany({
+    where: { messageId: id },
+    orderBy: { createdAt: 'asc' },
+    include: { user: true },
+  });
+  return c.json(ok({ replies: replies.map(toReplyDto) }));
+});
+
+messages.post('/:id/replies', async (c) => {
+  const userId = c.get('userId');
+  const id = c.req.param('id');
+  const body = await c.req.json().catch(() => null);
+  const r = parse(replySchema, body);
+  if (!r.success) return c.json(fail('VALIDATION_ERROR', r.error), 400);
+
+  const message = await prisma.message.findUnique({ where: { id } });
+  if (!message) return c.json(fail('NOT_FOUND', '留言不存在'), 404);
+
+  const reply = await prisma.reply.create({
+    data: { messageId: id, userId, content: r.data.content },
+    include: { user: true },
+  });
+
+  if (message.userId !== userId) {
+    await prisma.notification.create({
+      data: { userId: message.userId, actorId: userId, type: 'reply', messageId: id },
+    });
+  }
+
+  return c.json(ok({ reply: toReplyDto(reply) }), 201);
+});
+
+messages.delete('/:id/replies/:replyId', async (c) => {
+  const userId = c.get('userId');
+  const replyId = c.req.param('replyId');
+  const reply = await prisma.reply.findUnique({ where: { id: replyId } });
+  if (!reply) return c.json(fail('NOT_FOUND', '回复不存在'), 404);
+  if (reply.userId !== userId) return c.json(fail('FORBIDDEN', '无权操作该回复'), 403);
+  await prisma.reply.delete({ where: { id: replyId } });
+  return c.json(ok({ deleted: true }));
 });
 
 messages.patch('/:id', async (c) => {

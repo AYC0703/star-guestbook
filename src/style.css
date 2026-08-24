@@ -276,6 +276,18 @@ body {
 .reaction-btn { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); background: rgba(4, 6, 14, 0.6); color: var(--text); cursor: pointer; font-size: 13px; font-family: inherit; }
 .reaction-btn:hover { background: rgba(255, 255, 255, 0.06); }
 .reaction-active { border-color: rgba(232, 180, 90, 0.6); color: var(--accent); background: rgba(232, 180, 90, 0.1); }
+.reply-section { margin-top: 8px; }
+.reply-toggle { padding: 4px 12px; font-size: 13px; }
+.reply-body { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.reply-empty { color: var(--muted); font-size: 13px; padding: 6px 0; }
+.reply-item { color: var(--text); font-size: 13px; line-height: 1.6; }
+.reply-author { color: var(--accent-soft); }
+.reply-input { min-height: 44px; }
+.reply-send { align-self: flex-end; padding: 6px 16px; font-size: 13px; }
+.badge { position: absolute; top: -2px; right: -2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--accent); color: #1a1206; font-size: 11px; line-height: 16px; text-align: center; }
+.icon-btn { position: relative; }
+.notification-unread { background: rgba(232, 180, 90, 0.06); }
+.notification-text { font-size: 13px; color: var(--text); }
 
 @keyframes lineIn {
   from { opacity: 0; transform: translateY(6px); }

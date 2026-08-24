@@ -62,6 +62,15 @@ export const publicMessagesQuerySchema = z.object({
   offset: z.coerce.number().int().min(0).default(0),
 });
 
+export const replySchema = z.object({
+  content: z.string().trim().min(1, '回复内容不能为空').max(500, '回复内容不能超过 500 字'),
+});
+
+export const notificationsQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+
 export function parse<T>(schema: z.ZodType<T>, data: unknown): { success: true; data: T } | { success: false; error: string } {
   const r = schema.safeParse(data);
   if (r.success) return { success: true, data: r.data };

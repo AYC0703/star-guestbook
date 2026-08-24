@@ -5,7 +5,7 @@ import { prisma } from '../db/client.js';
 import { env } from '../config/env.js';
 import { authMiddleware } from '../middleware/auth.js';
 import { ok, fail } from '../lib/response.js';
-import { parse, createMessageSchema, updateMessageSchema, listMessagesQuerySchema } from '../lib/validation.js';
+import { parse, createMessageSchema, updateMessageSchema, listMessagesQuerySchema, importMessagesSchema } from '../lib/validation.js';
 
 export const messages = new Hono<AppEnv>();
 
@@ -61,6 +61,32 @@ messages.post('/', async (c) => {
     data: { userId, starId, content, author: author?.trim() || '匿名' },
   });
   return c.json(ok({ message: toMessageDto(message) }), 201);
+});
+
+messages.post('/import', async (c) => {
+  const userId = c.get('userId');
+  const body = await c.req.json().catch(() => null);
+  const r = parse(importMessagesSchema, body);
+  if (!r.success) return c.json(fail('VALIDATION_ERROR', r.error), 400);
+
+  const items = r.data.messages;
+  for (const m of items) {
+    if (!isValidStarId(m.starId)) return c.json(fail('VALIDATION_ERROR', '无效的星星编号'), 400);
+  }
+
+  const datas = items.map((m) => {
+    const data: { userId: string; starId: string; content: string; author: string; createdAt?: Date } = {
+      userId,
+      starId: m.starId,
+      content: m.content,
+      author: m.author?.trim() || '匿名',
+    };
+    if (m.createdAt) data.createdAt = new Date(m.createdAt);
+    return data;
+  });
+
+  const created = await prisma.$transaction(datas.map((data) => prisma.message.create({ data })));
+  return c.json(ok({ imported: created.length, messages: created.map(toMessageDto) }), 201);
 });
 
 messages.patch('/:id', async (c) => {

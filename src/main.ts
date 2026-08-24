@@ -15,7 +15,10 @@ import { exportMessageCard } from './ui/exportCard';
 import { ExportDialog } from './ui/ExportDialog';
 import { loadCatalog } from './data/catalog';
 import type { CatalogData } from './data/catalog';
-import type { Settings } from './types';
+import type { Settings, Message } from './types';
+import { api, apiMessageToMessage, ApiError } from './api/client';
+import { isLoggedIn, logout, restoreSession, currentUsername } from './api/auth';
+import { LoginDialog } from './ui/LoginDialog';
 
 async function bootstrap(): Promise<void> {
   const canvas = document.getElementById('scene') as HTMLCanvasElement | null;
@@ -57,6 +60,91 @@ async function bootstrap(): Promise<void> {
   const settingsPanel = new SettingsPanel();
   const onboarding = new Onboarding();
   const audio = new AmbientAudio();
+  const loginDialog = new LoginDialog();
+
+  // ---- 认证与云端同步 ----
+  async function syncCloud(): Promise<void> {
+    const all: Message[] = [];
+    let offset = 0;
+    const limit = 100;
+    while (true) {
+      const r = await api.getMessages({ limit, offset });
+      all.push(...r.messages.map(apiMessageToMessage));
+      if (all.length >= r.total) break;
+      offset += limit;
+    }
+    await store.replaceAll(all);
+  }
+
+  async function createMessage(input: { starId: string; author: string; content: string }): Promise<void> {
+    if (isLoggedIn()) {
+      await api.createMessage({ starId: input.starId, content: input.content, author: input.author });
+      await syncCloud();
+    } else {
+      await store.add(input);
+    }
+  }
+
+  async function updateMessage(id: string, patch: { author: string; content: string }): Promise<void> {
+    if (isLoggedIn()) {
+      await api.updateMessage(id, { content: patch.content, author: patch.author });
+      await syncCloud();
+    } else {
+      await store.update(id, patch);
+    }
+  }
+
+  async function removeMessage(id: string): Promise<void> {
+    if (isLoggedIn()) {
+      await api.deleteMessage(id);
+      await syncCloud();
+    } else {
+      await store.remove(id);
+    }
+  }
+
+  async function onAuthenticated(): Promise<void> {
+    const localMessages = store.getAll();
+    let merged = localMessages.length === 0;
+    if (localMessages.length > 0) {
+      try {
+        await api.importMessages(localMessages.map((m) => ({
+          starId: m.starId,
+          content: m.content,
+          author: m.author,
+          createdAt: new Date(m.createdAt).toISOString(),
+        })));
+        merged = true;
+      } catch (e) {
+        toast.show('本地留言迁移失败，请重新登录后重试', 'error');
+      }
+    }
+    if (merged) {
+      try {
+        await syncCloud();
+      } catch (e) {
+        toast.show('云端同步失败，请检查网络后重试', 'error');
+      }
+    }
+  }
+
+  function updateAuthButton(): void {
+    const btn = document.getElementById('btn-auth');
+    if (!btn) return;
+    if (isLoggedIn()) {
+      btn.textContent = (currentUsername() ?? '账户').slice(0, 8);
+      btn.title = '点击退出登录';
+    } else {
+      btn.textContent = '登录';
+      btn.title = '登录 / 注册';
+    }
+  }
+
+  loginDialog.onSuccess = async () => {
+    await onAuthenticated();
+    updateAuthButton();
+    toast.show('已登录' + (currentUsername() ? '：' + currentUsername() : ''), 'success');
+  };
 
   let session: { index: number; starId: string; messageId: string | null } | null = null;
 
@@ -134,7 +222,7 @@ async function bootstrap(): Promise<void> {
     if (!session || !session.messageId) return;
     const ok = await confirm.open('删除留言', '确定要删除这条留言吗？此操作不可撤销。', '删除');
     if (!ok) return;
-    await store.remove(session.messageId);
+    await removeMessage(session.messageId);
     toast.show('留言已删除', 'success');
     closeStar();
   };
@@ -145,16 +233,16 @@ async function bootstrap(): Promise<void> {
     if (!session) return;
     try {
       if (form.mode === 'edit' && form.messageId) {
-        await store.update(form.messageId, { author, content });
+        await updateMessage(form.messageId, { author, content });
         toast.show('留言已更新', 'success');
       } else {
-        await store.add({ starId: session.starId, author, content });
+        await createMessage({ starId: session.starId, author, content });
         toast.show('留言已写入这颗星星', 'success');
       }
       form.hide();
       closeStar();
     } catch (e) {
-      toast.show('保存失败，请重试', 'error');
+      toast.show(e instanceof ApiError ? e.message : '保存失败，请重试', 'error');
     }
   };
   form.onCancel = () => { form.hide(); closeStar(); };
@@ -239,6 +327,22 @@ async function bootstrap(): Promise<void> {
   }
   wireTopBar();
 
+  const btnAuth = document.getElementById('btn-auth');
+  btnAuth?.addEventListener('click', async () => {
+    if (session) closeStar();
+    if (isLoggedIn()) {
+      const ok = await confirm.open('退出登录', '确定要退出登录吗？本地缓存将清空（云端数据保留）。', '退出');
+      if (!ok) return;
+      await logout();
+      await store.clear();
+      updateAuthButton();
+      toast.show('已退出登录', 'info');
+    } else {
+      loginDialog.open('login');
+    }
+  });
+  updateAuthButton();
+
   // 数据同步
   await store.init();
   store.subscribe(() => {
@@ -250,6 +354,7 @@ async function bootstrap(): Promise<void> {
   window.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     if (form.isOpen) { form.hide(); closeStar(); }
+    else if (loginDialog.isOpen) loginDialog.hide();
     else if (exportDialog.isOpen) exportDialog.close();
     else if (card.isOpen) closeStar();
     else if (confirm.isOpen) confirm.close();
@@ -280,6 +385,14 @@ async function bootstrap(): Promise<void> {
   }
 
   scene.start();
+
+  // 异步恢复会话并同步云端（不阻塞首屏）
+  restoreSession()
+    .then(async (restored) => {
+      if (restored) await onAuthenticated();
+      updateAuthButton();
+    })
+    .catch(() => updateAuthButton());
 }
 
 bootstrap().catch((e) => {

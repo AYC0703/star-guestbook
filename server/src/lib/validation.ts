@@ -29,6 +29,20 @@ export const updateMessageSchema = z
     message: '至少提供一个要更新的字段',
   });
 
+export const importMessagesSchema = z.object({
+  messages: z
+    .array(
+      z.object({
+        starId: z.string().regex(/^star-\d+$/, 'starId 格式错误'),
+        content: z.string().trim().min(1, '留言内容不能为空').max(500, '留言内容不能超过 500 字'),
+        author: z.string().trim().max(50).optional(),
+        createdAt: z.string().datetime().optional(),
+      }),
+    )
+    .min(1)
+    .max(2000),
+});
+
 export const listMessagesQuerySchema = z.object({
   starId: z.string().regex(/^star-\d+$/).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),

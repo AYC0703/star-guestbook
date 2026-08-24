@@ -2,6 +2,8 @@ import type { Message } from '../types';
 
 const BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? 'http://localhost:3000';
 
+export const ALLOWED_REACTIONS = ['❤️', '👍', '✨', '🌟', '🔥', '💫'] as const;
+
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) {
     super(message);
@@ -43,8 +45,27 @@ async function request<T>(path: string, options: RequestInit = {}, retried = fal
 
 export interface ApiUser { id: string; username: string; }
 export interface ApiTokens { accessToken: string; refreshToken: string; }
-export interface ApiMessageDto { id: string; starId: string; author: string; content: string; createdAt: string; updatedAt: string; }
+export interface ApiMessageDto {
+  id: string;
+  starId: string;
+  author: string;
+  content: string;
+  isPublic: boolean;
+  reactionCounts: Record<string, number>;
+  myReaction: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
 export interface AuthResponse { user: ApiUser; tokens: ApiTokens; }
+
+export interface PublicMessage {
+  id: string;
+  author: string;
+  content: string;
+  createdAt: number;
+  reactionCounts: Record<string, number>;
+  myReaction: string | null;
+}
 
 export function apiMessageToMessage(m: ApiMessageDto): Message {
   return {
@@ -52,8 +73,20 @@ export function apiMessageToMessage(m: ApiMessageDto): Message {
     starId: m.starId,
     author: m.author,
     content: m.content,
+    isPublic: m.isPublic ?? false,
     createdAt: new Date(m.createdAt).getTime(),
     updatedAt: new Date(m.updatedAt).getTime(),
+  };
+}
+
+export function apiMessageToPublicMessage(m: ApiMessageDto): PublicMessage {
+  return {
+    id: m.id,
+    author: m.author,
+    content: m.content,
+    createdAt: new Date(m.createdAt).getTime(),
+    reactionCounts: m.reactionCounts ?? {},
+    myReaction: m.myReaction ?? null,
   };
 }
 
@@ -81,16 +114,29 @@ export const api = {
     const qs = params.toString();
     return request('/messages' + (qs ? '?' + qs : ''));
   },
-  createMessage(data: { starId: string; content: string; author?: string }): Promise<{ message: ApiMessageDto }> {
+  createMessage(data: { starId: string; content: string; author?: string; isPublic?: boolean }): Promise<{ message: ApiMessageDto }> {
     return request('/messages', { method: 'POST', body: JSON.stringify(data) });
   },
-  updateMessage(id: string, data: { content?: string; author?: string }): Promise<{ message: ApiMessageDto }> {
+  updateMessage(id: string, data: { content?: string; author?: string; isPublic?: boolean }): Promise<{ message: ApiMessageDto }> {
     return request('/messages/' + id, { method: 'PATCH', body: JSON.stringify(data) });
   },
   deleteMessage(id: string): Promise<{ deleted: boolean }> {
     return request('/messages/' + id, { method: 'DELETE' });
   },
-  importMessages(messages: { starId: string; content: string; author: string; createdAt: string }[]): Promise<{ imported: number; messages: ApiMessageDto[] }> {
+  importMessages(messages: { starId: string; content: string; author: string; createdAt: string }[]): Promise<{ imported: number }> {
     return request('/messages/import', { method: 'POST', body: JSON.stringify({ messages }) });
+  },
+  getPublicMessages(starId: string, query: { limit?: number; offset?: number } = {}): Promise<{ messages: ApiMessageDto[]; total: number; limit: number; offset: number }> {
+    const params = new URLSearchParams();
+    if (query.limit) params.set('limit', String(query.limit));
+    if (query.offset) params.set('offset', String(query.offset));
+    const qs = params.toString();
+    return request('/stars/' + starId + '/messages' + (qs ? '?' + qs : ''));
+  },
+  react(messageId: string, emoji: string): Promise<{ message: ApiMessageDto }> {
+    return request('/messages/' + messageId + '/reactions', { method: 'POST', body: JSON.stringify({ emoji }) });
+  },
+  unreact(messageId: string): Promise<{ message: ApiMessageDto }> {
+    return request('/messages/' + messageId + '/reactions', { method: 'DELETE' });
   },
 };

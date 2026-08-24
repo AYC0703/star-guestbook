@@ -263,6 +263,19 @@ body {
 .card-line { opacity: 0; transform: translateY(6px); }
 .card-line.revealed { animation: lineIn 0.4s ease forwards; }
 .card-actions { display: flex; gap: 10px; margin-top: 20px; }
+.card-public-row { margin: 12px 0 0; }
+.public-section { margin-top: 18px; border-top: 1px solid var(--border); padding-top: 14px; }
+.public-title { color: var(--muted); font-size: 13px; margin-bottom: 10px; }
+.public-empty { color: var(--muted); font-size: 13px; text-align: center; padding: 12px 0; }
+.public-item { padding: 10px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.04); }
+.public-meta { display: flex; gap: 10px; align-items: baseline; }
+.public-author { color: var(--accent-soft); font-size: 13px; font-weight: 600; }
+.public-time { color: var(--muted); font-size: 11px; }
+.public-text { color: var(--text); font-size: 14px; margin: 4px 0 8px; white-space: pre-wrap; word-break: break-word; }
+.reaction-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.reaction-btn { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); background: rgba(4, 6, 14, 0.6); color: var(--text); cursor: pointer; font-size: 13px; font-family: inherit; }
+.reaction-btn:hover { background: rgba(255, 255, 255, 0.06); }
+.reaction-active { border-color: rgba(232, 180, 90, 0.6); color: var(--accent); background: rgba(232, 180, 90, 0.1); }
 
 @keyframes lineIn {
   from { opacity: 0; transform: translateY(6px); }

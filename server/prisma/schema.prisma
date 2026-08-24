@@ -15,23 +15,39 @@ model User {
   updatedAt     DateTime       @updatedAt @map("updated_at")
   messages      Message[]
   refreshTokens RefreshToken[]
+  reactions     Reaction[]
 
   @@map("users")
 }
 
 model Message {
-  id        String   @id @default(uuid())
-  userId    String   @map("user_id")
-  starId    String   @map("star_id")
-  author    String   @default("匿名")
+  id        String     @id @default(uuid())
+  userId    String     @map("user_id")
+  starId    String     @map("star_id")
+  author    String     @default("匿名")
   content   String
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  isPublic  Boolean    @default(false) @map("is_public")
+  createdAt DateTime   @default(now()) @map("created_at")
+  updatedAt DateTime   @updatedAt @map("updated_at")
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reactions Reaction[]
 
   @@index([userId, createdAt])
-  @@index([starId])
+  @@index([starId, isPublic])
   @@map("messages")
+}
+
+model Reaction {
+  id        String   @id @default(uuid())
+  messageId String   @map("message_id")
+  userId    String   @map("user_id")
+  emoji     String
+  createdAt DateTime @default(now()) @map("created_at")
+  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId])
+  @@map("reactions")
 }
 
 model RefreshToken {

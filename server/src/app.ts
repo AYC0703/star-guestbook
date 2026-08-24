@@ -8,6 +8,7 @@ import { rateLimit } from './middleware/rate-limit.js';
 import { health } from './routes/health.js';
 import { auth } from './routes/auth.js';
 import { messages } from './routes/messages.js';
+import { stars } from './routes/stars.js';
 
 export function createApp(): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
@@ -21,5 +22,6 @@ export function createApp(): Hono<AppEnv> {
   app.route('/health', health);
   app.route('/auth', auth);
   app.route('/messages', messages);
+  app.route('/stars', stars);
   return app;
 }

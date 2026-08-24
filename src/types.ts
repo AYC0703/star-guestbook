@@ -16,6 +16,7 @@ export interface Message {
   starId: string;
   author: string;
   content: string;
+  isPublic?: boolean;
   createdAt: number;
   updatedAt: number;
 }

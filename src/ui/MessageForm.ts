@@ -5,7 +5,7 @@ export interface FormState {
   mode: 'create' | 'edit';
   starId: string;
   messageId?: string;
-  initial?: { author: string; content: string };
+  initial?: { author: string; content: string; isPublic?: boolean };
 }
 
 export class MessageForm {
@@ -13,7 +13,7 @@ export class MessageForm {
   messageId?: string;
   starId = '';
 
-  onSubmit: ((author: string, content: string) => void) | null = null;
+  onSubmit: ((author: string, content: string, isPublic: boolean) => void) | null = null;
   onCancel: (() => void) | null = null;
 
   private overlay: HTMLElement;
@@ -25,6 +25,7 @@ export class MessageForm {
   private error: HTMLElement;
   private submitBtn: HTMLButtonElement;
   private cancelBtn: HTMLButtonElement;
+  private publicInput: HTMLInputElement;
 
   constructor() {
     this.overlay = document.createElement('div');
@@ -66,6 +67,16 @@ export class MessageForm {
     this.error = document.createElement('div');
     this.error.className = 'field-error';
 
+    const publicRow = document.createElement('label');
+    publicRow.className = 'setting-row';
+    const publicLabel = document.createElement('span');
+    publicLabel.className = 'setting-label';
+    publicLabel.textContent = '公开（登录后所有人可见）';
+    this.publicInput = document.createElement('input');
+    this.publicInput.type = 'checkbox';
+    this.publicInput.className = 'setting-toggle';
+    publicRow.append(publicLabel, this.publicInput);
+
     const actions = document.createElement('div');
     actions.className = 'dialog-actions';
     this.cancelBtn = document.createElement('button');
@@ -76,7 +87,7 @@ export class MessageForm {
     this.submitBtn.textContent = '提交';
     actions.append(this.cancelBtn, this.submitBtn);
 
-    this.dialog.append(this.title, labelAuthor, labelContent, this.counter, this.error, actions);
+    this.dialog.append(this.title, labelAuthor, labelContent, publicRow, this.counter, this.error, actions);
     this.overlay.appendChild(this.dialog);
     document.body.appendChild(this.overlay);
 
@@ -101,6 +112,7 @@ export class MessageForm {
     this.submitBtn.textContent = state.mode === 'edit' ? '保存' : '提交';
     this.authorInput.value = state.initial?.author ?? '';
     this.contentInput.value = state.initial?.content ?? '';
+    this.publicInput.checked = state.initial?.isPublic ?? false;
     this.error.textContent = '';
     this.error.classList.remove('field-error-visible');
     this.updateCounter();
@@ -127,6 +139,6 @@ export class MessageForm {
       this.showError(res.errors.join('；'));
       return;
     }
-    this.onSubmit?.(res.author, res.content);
+    this.onSubmit?.(res.author, res.content, this.publicInput.checked);
   }
 }

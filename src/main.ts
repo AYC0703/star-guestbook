@@ -16,7 +16,8 @@ import { ExportDialog } from './ui/ExportDialog';
 import { loadCatalog } from './data/catalog';
 import type { CatalogData } from './data/catalog';
 import type { Settings, Message } from './types';
-import { api, apiMessageToMessage, ApiError } from './api/client';
+import { api, apiMessageToMessage, apiMessageToPublicMessage, ApiError } from './api/client';
+import type { PublicMessage } from './api/client';
 import { isLoggedIn, logout, restoreSession, currentUsername } from './api/auth';
 import { LoginDialog } from './ui/LoginDialog';
 
@@ -76,21 +77,30 @@ async function bootstrap(): Promise<void> {
     await store.replaceAll(all);
   }
 
-  async function createMessage(input: { starId: string; author: string; content: string }): Promise<void> {
-    if (isLoggedIn()) {
-      await api.createMessage({ starId: input.starId, content: input.content, author: input.author });
-      await syncCloud();
-    } else {
-      await store.add(input);
+  async function loadPublicMessages(starId: string): Promise<PublicMessage[]> {
+    try {
+      const r = await api.getPublicMessages(starId, { limit: 100 });
+      return r.messages.map(apiMessageToPublicMessage);
+    } catch {
+      return [];
     }
   }
 
-  async function updateMessage(id: string, patch: { author: string; content: string }): Promise<void> {
+  async function createMessage(input: { starId: string; author: string; content: string; isPublic?: boolean }): Promise<void> {
     if (isLoggedIn()) {
-      await api.updateMessage(id, { content: patch.content, author: patch.author });
+      await api.createMessage({ starId: input.starId, content: input.content, author: input.author, isPublic: input.isPublic ?? false });
       await syncCloud();
     } else {
-      await store.update(id, patch);
+      await store.add({ starId: input.starId, author: input.author, content: input.content });
+    }
+  }
+
+  async function updateMessage(id: string, patch: { author?: string; content?: string; isPublic?: boolean }): Promise<void> {
+    if (isLoggedIn()) {
+      await api.updateMessage(id, patch);
+      await syncCloud();
+    } else if (patch.author !== undefined || patch.content !== undefined) {
+      await store.update(id, { author: patch.author ?? '', content: patch.content ?? '' });
     }
   }
 
@@ -155,14 +165,19 @@ async function bootstrap(): Promise<void> {
     session = { index, starId: star.id, messageId: msgs.length ? msgs[0].id : null };
     scene.lockControls(true);
     scene.setInteractionEnabled(false);
-    scene.beginStarFlight(index, () => {
+
+    const publicPromise = loadPublicMessages(star.id);
+
+    scene.beginStarFlight(index, async () => {
       if (!session) return;
-      if (session.messageId) {
-        const m = store.getById(session.messageId);
-        card.show({ message: m ?? null, starId: session.starId }, settings.reducedMotion);
-      } else {
-        card.show({ message: null, starId: session.starId }, settings.reducedMotion);
-      }
+      const publicMessages = await publicPromise;
+      const m = session.messageId ? store.getById(session.messageId) : null;
+      card.show({
+        message: m ?? null,
+        starId: session.starId,
+        publicMessages,
+        isPublic: m?.isPublic ?? false,
+      }, settings.reducedMotion);
     });
   }
 
@@ -188,7 +203,7 @@ async function bootstrap(): Promise<void> {
     const m = store.getById(session.messageId);
     if (!m) return;
     card.hide();
-    form.open({ mode: 'edit', starId: session.starId, messageId: m.id, initial: { author: m.author, content: m.content } });
+    form.open({ mode: 'edit', starId: session.starId, messageId: m.id, initial: { author: m.author, content: m.content, isPublic: m.isPublic ?? false } });
   }
 
   // 交互
@@ -218,6 +233,27 @@ async function bootstrap(): Promise<void> {
     exportMessageCard(m, star.color, choice);
     toast.show('留言图片已导出', 'success');
   };
+  card.onTogglePublic = async (isPublic) => {
+    if (!session || !session.messageId) return;
+    try {
+      await updateMessage(session.messageId, { isPublic });
+      toast.show(isPublic ? '已设为公开' : '已设为私密', 'success');
+    } catch (e) {
+      toast.show(e instanceof ApiError ? e.message : '操作失败', 'error');
+    }
+  };
+  card.onReact = async (messageId, emoji) => {
+    try {
+      if (emoji === '') await api.unreact(messageId);
+      else await api.react(messageId, emoji);
+      if (session) {
+        const publicMessages = await loadPublicMessages(session.starId);
+        card.refreshPublicMessages(publicMessages);
+      }
+    } catch (e) {
+      toast.show(e instanceof ApiError ? e.message : '操作失败', 'error');
+    }
+  };
   card.onDelete = async () => {
     if (!session || !session.messageId) return;
     const ok = await confirm.open('删除留言', '确定要删除这条留言吗？此操作不可撤销。', '删除');
@@ -229,14 +265,14 @@ async function bootstrap(): Promise<void> {
   card.onClose = () => closeStar();
 
   // 表单
-  form.onSubmit = async (author, content) => {
+  form.onSubmit = async (author, content, isPublic) => {
     if (!session) return;
     try {
       if (form.mode === 'edit' && form.messageId) {
-        await updateMessage(form.messageId, { author, content });
+        await updateMessage(form.messageId, { author, content, isPublic });
         toast.show('留言已更新', 'success');
       } else {
-        await createMessage({ starId: session.starId, author, content });
+        await createMessage({ starId: session.starId, author, content, isPublic });
         toast.show('留言已写入这颗星星', 'success');
       }
       form.hide();

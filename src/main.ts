@@ -363,6 +363,10 @@ async function bootstrap(): Promise<void> {
     const btnSettings = document.getElementById('btn-settings');
     const hint = document.getElementById('hint');
     const hintClose = document.getElementById('hint-close');
+    const hintText = document.getElementById('hint-text');
+    if (hintText && typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches) {
+      hintText.textContent = '单指旋转 · 双指缩放/平移 · 点按星星留下留言';
+    }
 
     btnList?.addEventListener('click', () => { if (session) closeStar(); list.toggle(); });
     btnHelp?.addEventListener('click', () => { if (session) closeStar(); onboarding.open(); });

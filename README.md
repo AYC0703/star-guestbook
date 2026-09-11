@@ -117,11 +117,25 @@ Chrome、Firefox、Safari、Edge 最新版（需支持 WebGL2 与 IndexedDB）�
 
 ## 文档
 
+产品与接口：
+
+- docs/PRD.md —— 产品需求文档（目标、功能需求、验收标准）
+- docs/API.md —— 后端 API 参考（鉴权、接口、示例、错误码）
+
+架构与实现：
+
 - docs/ARCHITECTURE.md —— 架构说明
 - docs/DATA_MODEL.md —— 数据模型
 - docs/PERFORMANCE.md —— 性能与优化
 - docs/DEVELOPMENT.md —— 开发指南
 - server/README.md —— 后端说明
+
+运维与安全：
+
+- docs/DEPLOYMENT.md —— 部署与运维（构建、反向代理、备份、升级）
+- docs/SECURITY.md —— 安全设计说明（认证、注入防护、隐私、加固建议）
+- docs/TROUBLESHOOTING.md —— 常见问题排查
+- CHANGELOG.md —— 版本更新日志
 
 ## License
 
